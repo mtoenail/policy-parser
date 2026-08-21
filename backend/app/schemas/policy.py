@@ -3,8 +3,27 @@ Pydantic schemas for Policy API requests/responses.
 """
 
 from datetime import datetime
-from typing import Optional
+from typing import Any, List, Optional
 from pydantic import BaseModel
+
+
+class RuleResponse(BaseModel):
+    id: str
+    policy_id: str
+    clause_text: str
+    description: str
+    target_asset_type: str
+    metric_path: str
+    operator: str
+    threshold: Any
+    threshold_type: str
+    severity: str
+    status: str
+    extraction_confidence: float
+    extraction_notes: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+    model_config = {"from_attributes": True}
 
 
 class PolicyResponse(BaseModel):
@@ -20,26 +39,7 @@ class PolicyResponse(BaseModel):
 
 class PolicyDetailResponse(PolicyResponse):
     raw_text: str
-    rules: list = []
-
-    model_config = {"from_attributes": True}
-
-
-class RuleResponse(BaseModel):
-    id: str
-    policy_id: str
-    clause_text: str
-    description: str
-    target_asset_type: str
-    metric_path: str
-    operator: str
-    threshold: object
-    threshold_type: str
-    severity: str
-    status: str
-    extraction_confidence: float
-    extraction_notes: Optional[str] = None
-    created_at: Optional[datetime] = None
+    rules: List[RuleResponse] = []
 
     model_config = {"from_attributes": True}
 
