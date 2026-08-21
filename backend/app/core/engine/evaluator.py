@@ -7,10 +7,29 @@ def _to_bool(val: Any) -> bool:
     if isinstance(val, bool):
         return val
     if isinstance(val, str):
-        return val.strip().lower() in ("true", "1", "yes", "enabled")
+        cleaned = val.strip().lower()
+        if cleaned in ("true", "1", "yes", "enabled", "on", "active", "pass"):
+            return True
+        if cleaned in ("false", "0", "no", "disabled", "off", "inactive", "fail"):
+            return False
+        return False
     if isinstance(val, (int, float)):
         return val != 0
     return bool(val)
+
+
+def _safe_eq(val1: Any, val2: Any) -> bool:
+    """Safely compares two values handling string/numeric conversions."""
+    if val1 == val2:
+        return True
+    # Try numeric equality if both look like numbers
+    try:
+        if isinstance(val1, (int, float, str)) and isinstance(val2, (int, float, str)):
+            return float(val1) == float(val2)
+    except (ValueError, TypeError):
+        pass
+    # Fallback to string comparison
+    return str(val1).strip().lower() == str(val2).strip().lower()
 
 
 class RuleEvaluator:
@@ -35,17 +54,9 @@ class RuleEvaluator:
         try:
             # ── Equality ───────────────────────────────────────────────────
             if op == Operator.EQ:
-                passed = (
-                    str(actual_value) == str(threshold)
-                    if isinstance(threshold, str)
-                    else actual_value == threshold
-                )
+                passed = _safe_eq(actual_value, threshold)
             elif op == Operator.NEQ:
-                passed = (
-                    str(actual_value) != str(threshold)
-                    if isinstance(threshold, str)
-                    else actual_value != threshold
-                )
+                passed = not _safe_eq(actual_value, threshold)
 
             # ── Numeric ────────────────────────────────────────────────────
             elif op in (Operator.LT, Operator.LTE, Operator.GT, Operator.GTE):

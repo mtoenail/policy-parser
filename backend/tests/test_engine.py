@@ -42,6 +42,12 @@ class TestMetricExtractor:
         result = MetricExtractor.extract(evidence, "metrics.memory.used_gb")
         assert result == 12
 
+    def test_list_index_path(self):
+        """Array indexing in path traversal: 'disks.0.usage'."""
+        evidence = {"disks": [{"usage": 45.2}, {"usage": 88.0}]}
+        result = MetricExtractor.extract(evidence, "disks.0.usage")
+        assert result == 45.2
+
     def test_missing_key_returns_none(self):
         """If the key doesn't exist, return None (don't crash)."""
         evidence = {"metrics": {"cpu": 74.5}}
@@ -173,15 +179,25 @@ class TestRuleEvaluatorBoolean:
         status, _ = RuleEvaluator.evaluate(rule, "true")
         assert status == EvalStatus.PASS
 
+    def test_is_true_with_enabled_keyword(self):
+        """String 'enabled' and 'active' should pass IS_TRUE."""
+        rule = make_rule(operator=Operator.IS_TRUE, threshold=True, threshold_type="boolean")
+        status1, _ = RuleEvaluator.evaluate(rule, "enabled")
+        status2, _ = RuleEvaluator.evaluate(rule, "active")
+        assert status1 == EvalStatus.PASS
+        assert status2 == EvalStatus.PASS
+
     def test_is_true_with_string_false(self):
-        """
-        THE CRITICAL BUG FIX TEST:
-        String 'false' must FAIL IS_TRUE.
-        Without _to_bool(), bool('false') == True (Python trap).
-        """
+        """String 'false' must FAIL IS_TRUE."""
         rule = make_rule(operator=Operator.IS_TRUE, threshold=True, threshold_type="boolean")
         status, _ = RuleEvaluator.evaluate(rule, "false")
         assert status == EvalStatus.FAIL
+
+    def test_is_false_with_disabled_keyword(self):
+        """String 'disabled' should pass IS_FALSE."""
+        rule = make_rule(operator=Operator.IS_FALSE, threshold=False, threshold_type="boolean")
+        status, _ = RuleEvaluator.evaluate(rule, "disabled")
+        assert status == EvalStatus.PASS
 
     def test_is_false_with_string_false(self):
         """String 'false' should pass IS_FALSE."""
@@ -211,6 +227,12 @@ class TestRuleEvaluatorEquality:
         """Region 'us-east-1' == 'us-east-1' should pass."""
         rule = make_rule(operator=Operator.EQ, threshold="us-east-1", threshold_type="string")
         status, _ = RuleEvaluator.evaluate(rule, "us-east-1")
+        assert status == EvalStatus.PASS
+
+    def test_eq_numeric_string_equality(self):
+        """String '80' == int 80 should pass in EQ."""
+        rule = make_rule(operator=Operator.EQ, threshold=80, threshold_type="numeric")
+        status, _ = RuleEvaluator.evaluate(rule, "80")
         assert status == EvalStatus.PASS
 
     def test_eq_string_mismatch(self):

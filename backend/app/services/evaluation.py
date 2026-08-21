@@ -63,7 +63,6 @@ class EvaluationService:
         """
         Runs compliance checks across all assets, computes weighted score, and persists to DB.
         """
-        # Convert ORM RuleModels to PolicyRule domain schemas for the pure engine
         domain_rules: List[PolicyRule] = []
         rule_map: Dict[str, RuleModel] = {}
 
@@ -149,10 +148,10 @@ class EvaluationService:
         # Aggregate compliance score
         if total_weight > 0:
             final_score = round((earned_weight / total_weight) * 100, 2)
-        elif total_checks > 0 and total_skipped == total_checks:
-            final_score = None  # All rules skipped -> Score is N/A
+        elif total_checks > 0:
+            final_score = None  # All rules were skipped or had errors -> N/A score
         else:
-            final_score = 100.0
+            final_score = None
 
         scan.compliance_score = final_score
         scan.total_checks = total_checks

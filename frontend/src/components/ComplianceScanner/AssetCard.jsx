@@ -55,44 +55,53 @@ export function AssetCard({ assetId, results }) {
 
       {/* Results checks list */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        {results.map((res, idx) => (
-          <div
-            key={idx}
-            style={{
-              padding: '12px 14px',
-              borderRadius: 'var(--radius-sm)',
-              background: 'rgba(0, 0, 0, 0.3)',
-              border: `1px solid ${
-                res.status === 'fail'
-                  ? 'rgba(239, 68, 68, 0.2)'
-                  : res.status === 'pass'
-                  ? 'rgba(16, 185, 129, 0.15)'
-                  : 'rgba(255, 255, 255, 0.05)'
-              }`,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span className="mono" style={{ fontSize: '0.85rem', fontWeight: 600, color: '#E2E8F0' }}>
-                  {res.metric_path_used || 'rule'}
-                </span>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-                  (Target: <code className="mono">{res.expected}</code>)
-                </span>
-              </div>
-              <StatusBadge status={res.status} />
-            </div>
+        {results.map((res, idx) => {
+          const actualDisplay = res.actual_value !== null && res.actual_value !== undefined
+            ? (typeof res.actual_value === 'object' ? JSON.stringify(res.actual_value) : String(res.actual_value))
+            : 'None (Absent)';
 
-            {/* Audit Reason */}
-            <p style={{
-              fontSize: '0.82rem',
-              color: res.status === 'fail' ? '#FCA5A5' : res.status === 'pass' ? '#A7F3D0' : '#CBD5E1',
-              lineHeight: 1.4,
-            }}>
-              {res.audit_reason}
-            </p>
-          </div>
-        ))}
+          return (
+            <div
+              key={idx}
+              style={{
+                padding: '12px 14px',
+                borderRadius: 'var(--radius-sm)',
+                background: 'rgba(0, 0, 0, 0.3)',
+                border: `1px solid ${
+                  res.status === 'fail'
+                    ? 'rgba(239, 68, 68, 0.2)'
+                    : res.status === 'pass'
+                    ? 'rgba(16, 185, 129, 0.15)'
+                    : 'rgba(255, 255, 255, 0.05)'
+                }`,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px', flexWrap: 'wrap', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span className="mono" style={{ fontSize: '0.85rem', fontWeight: 600, color: '#E2E8F0' }}>
+                    {res.metric_path_used || 'rule'}
+                  </span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                    Target: <code className="mono" style={{ color: '#93C5FD' }}>{res.expected}</code>
+                  </span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                    Observed: <code className="mono" style={{ color: res.status === 'fail' ? '#FCA5A5' : res.status === 'pass' ? '#86EFAC' : '#CBD5E1' }}>{actualDisplay}</code>
+                  </span>
+                </div>
+                <StatusBadge status={res.status} />
+              </div>
+
+              {/* Audit Reason */}
+              <p style={{
+                fontSize: '0.82rem',
+                color: res.status === 'fail' ? '#FCA5A5' : res.status === 'pass' ? '#A7F3D0' : '#CBD5E1',
+                lineHeight: 1.4,
+              }}>
+                {res.audit_reason}
+              </p>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
