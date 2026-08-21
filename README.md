@@ -13,6 +13,22 @@ An enterprise compliance engine that extracts machine-testable rules from unstru
 
 ---
 
+## 📸 Screenshots & UI Walkthrough
+
+### 1. Policy Studio — PDF Ingestion & Human-in-the-Loop Review Gate
+Upload policy PDFs, inspect LLM-extracted rules with verbatim provenance, confidence scores, and enforce human review before scanning.
+![Policy Studio Screenshot](docs/screenshots/policy_studio_view.png)
+
+### 2. Compliance Scanner — Live Telemetry Audit & Score Gauge
+Submit real-time telemetry JSON, view severity-weighted score gauge, and inspect plain-English verdicts per asset.
+![Compliance Scanner Score](docs/screenshots/compliance_score_gauge.png)
+
+### 3. Multi-Asset Telemetry Breakdown & Historical Audit Trail
+Inspect observed values vs policy targets across individual database, API, and cache assets with one-click JSON audit report download.
+![Asset Breakdown Details](docs/screenshots/scan_results_lower.png)
+
+---
+
 ## 🏛️ Architecture
 
 ```mermaid
