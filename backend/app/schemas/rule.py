@@ -47,3 +47,9 @@ class PolicyRule(BaseModel):
     extraction_confidence: float = Field(default=1.0, ge=0.0, le=1.0)
     extraction_notes: Optional[str] = Field(default=None, description="LLM notes on ambiguity or assumptions")
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class EvalStatus(str, Enum):
+    PASS = "pass"
+    FAIL = "fail"
+    SKIP = "skip"    # Metric not present in evidence — not a violation
+    ERROR = "error"  # Type mismatch or unexpected evaluation failure

@@ -1,0 +1,22 @@
+{
+  "assets": [
+    {
+      "asset_id": "legacy-db-01",
+      "asset_type": "database_server",
+      "environment": "production",
+      "cpu_utilization": 98.7,
+      "memory_usage_percent": 89.2,
+      "backup_frequency_hours": 72,
+      "auto_scaling_enabled": false
+    },
+    {
+      "asset_id": "legacy-db-02",
+      "asset_type": "database_server",
+      "environment": "production",
+      "cpu_utilization": 94.1,
+      "memory_usage_percent": 91.5,
+      "backup_frequency_hours": 96,
+      "auto_scaling_enabled": false
+    }
+  ]
+}

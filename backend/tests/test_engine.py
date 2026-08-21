@@ -1,8 +1,9 @@
 # pyrefly: ignore [missing-import]
 import pytest
-from app.schemas.rule import PolicyRule, Operator, Severity
+from app.schemas.rule import EvalStatus, Operator, PolicyRule, Severity
 from app.core.engine.extractor import MetricExtractor
 from app.core.engine.evaluator import RuleEvaluator
+from app.core.engine.runner import ComplianceRunner
 
 
 # ─────────────────────────────────────────────────────
@@ -18,6 +19,7 @@ def make_rule(**overrides) -> PolicyRule:
         "operator": Operator.LT,
         "threshold": 80.0,
         "threshold_type": "numeric",
+        "severity": Severity.MEDIUM,
     }
     defaults.update(overrides)
     return PolicyRule(**defaults)
@@ -100,52 +102,52 @@ class TestRuleEvaluatorNumeric:
     def test_lt_pass(self):
         """74.5 < 80 should pass."""
         rule = make_rule(operator=Operator.LT, threshold=80.0)
-        passed, msg = RuleEvaluator.evaluate(rule, 74.5)
-        assert passed is True
+        status, msg = RuleEvaluator.evaluate(rule, 74.5)
+        assert status == EvalStatus.PASS
         assert "PASSED" in msg
 
     def test_lt_fail(self):
         """85 < 80 should fail."""
         rule = make_rule(operator=Operator.LT, threshold=80.0)
-        passed, msg = RuleEvaluator.evaluate(rule, 85.0)
-        assert passed is False
+        status, msg = RuleEvaluator.evaluate(rule, 85.0)
+        assert status == EvalStatus.FAIL
         assert "FAILED" in msg
 
     def test_lt_boundary_equal(self):
         """80 < 80 should fail (not less than, exactly equal)."""
         rule = make_rule(operator=Operator.LT, threshold=80.0)
-        passed, _ = RuleEvaluator.evaluate(rule, 80.0)
-        assert passed is False
+        status, _ = RuleEvaluator.evaluate(rule, 80.0)
+        assert status == EvalStatus.FAIL
 
     def test_lte_boundary_equal(self):
         """80 <= 80 should pass."""
         rule = make_rule(operator=Operator.LTE, threshold=80.0)
-        passed, _ = RuleEvaluator.evaluate(rule, 80.0)
-        assert passed is True
+        status, _ = RuleEvaluator.evaluate(rule, 80.0)
+        assert status == EvalStatus.PASS
 
     def test_gt_pass(self):
         """99.9 > 95 should pass."""
         rule = make_rule(operator=Operator.GT, threshold=95.0)
-        passed, _ = RuleEvaluator.evaluate(rule, 99.9)
-        assert passed is True
+        status, _ = RuleEvaluator.evaluate(rule, 99.9)
+        assert status == EvalStatus.PASS
 
     def test_gte_boundary(self):
         """95 >= 95 should pass."""
         rule = make_rule(operator=Operator.GTE, threshold=95.0)
-        passed, _ = RuleEvaluator.evaluate(rule, 95.0)
-        assert passed is True
+        status, _ = RuleEvaluator.evaluate(rule, 95.0)
+        assert status == EvalStatus.PASS
 
     def test_integer_vs_float(self):
         """Ensure int 75 and float 80.0 compare correctly."""
         rule = make_rule(operator=Operator.LT, threshold=80.0)
-        passed, _ = RuleEvaluator.evaluate(rule, 75)
-        assert passed is True
+        status, _ = RuleEvaluator.evaluate(rule, 75)
+        assert status == EvalStatus.PASS
 
     def test_string_number(self):
         """Evidence value arrives as string '74.5' instead of float."""
         rule = make_rule(operator=Operator.LT, threshold=80.0)
-        passed, _ = RuleEvaluator.evaluate(rule, "74.5")
-        assert passed is True
+        status, _ = RuleEvaluator.evaluate(rule, "74.5")
+        assert status == EvalStatus.PASS
 
 
 # ─────────────────────────────────────────────────────
@@ -156,20 +158,20 @@ class TestRuleEvaluatorBoolean:
     def test_is_true_with_native_true(self):
         """Python True should pass IS_TRUE."""
         rule = make_rule(operator=Operator.IS_TRUE, threshold=True, threshold_type="boolean")
-        passed, _ = RuleEvaluator.evaluate(rule, True)
-        assert passed is True
+        status, _ = RuleEvaluator.evaluate(rule, True)
+        assert status == EvalStatus.PASS
 
     def test_is_true_with_native_false(self):
         """Python False should fail IS_TRUE."""
         rule = make_rule(operator=Operator.IS_TRUE, threshold=True, threshold_type="boolean")
-        passed, _ = RuleEvaluator.evaluate(rule, False)
-        assert passed is False
+        status, _ = RuleEvaluator.evaluate(rule, False)
+        assert status == EvalStatus.FAIL
 
     def test_is_true_with_string_true(self):
         """String 'true' should pass IS_TRUE."""
         rule = make_rule(operator=Operator.IS_TRUE, threshold=True, threshold_type="boolean")
-        passed, _ = RuleEvaluator.evaluate(rule, "true")
-        assert passed is True
+        status, _ = RuleEvaluator.evaluate(rule, "true")
+        assert status == EvalStatus.PASS
 
     def test_is_true_with_string_false(self):
         """
@@ -178,26 +180,26 @@ class TestRuleEvaluatorBoolean:
         Without _to_bool(), bool('false') == True (Python trap).
         """
         rule = make_rule(operator=Operator.IS_TRUE, threshold=True, threshold_type="boolean")
-        passed, _ = RuleEvaluator.evaluate(rule, "false")
-        assert passed is False
+        status, _ = RuleEvaluator.evaluate(rule, "false")
+        assert status == EvalStatus.FAIL
 
     def test_is_false_with_string_false(self):
         """String 'false' should pass IS_FALSE."""
         rule = make_rule(operator=Operator.IS_FALSE, threshold=False, threshold_type="boolean")
-        passed, _ = RuleEvaluator.evaluate(rule, "false")
-        assert passed is True
+        status, _ = RuleEvaluator.evaluate(rule, "false")
+        assert status == EvalStatus.PASS
 
     def test_is_true_with_int_one(self):
         """Integer 1 should pass IS_TRUE."""
         rule = make_rule(operator=Operator.IS_TRUE, threshold=True, threshold_type="boolean")
-        passed, _ = RuleEvaluator.evaluate(rule, 1)
-        assert passed is True
+        status, _ = RuleEvaluator.evaluate(rule, 1)
+        assert status == EvalStatus.PASS
 
     def test_is_false_with_int_zero(self):
         """Integer 0 should pass IS_FALSE."""
         rule = make_rule(operator=Operator.IS_FALSE, threshold=False, threshold_type="boolean")
-        passed, _ = RuleEvaluator.evaluate(rule, 0)
-        assert passed is True
+        status, _ = RuleEvaluator.evaluate(rule, 0)
+        assert status == EvalStatus.PASS
 
 
 # ─────────────────────────────────────────────────────
@@ -208,40 +210,40 @@ class TestRuleEvaluatorEquality:
     def test_eq_string_match(self):
         """Region 'us-east-1' == 'us-east-1' should pass."""
         rule = make_rule(operator=Operator.EQ, threshold="us-east-1", threshold_type="string")
-        passed, _ = RuleEvaluator.evaluate(rule, "us-east-1")
-        assert passed is True
+        status, _ = RuleEvaluator.evaluate(rule, "us-east-1")
+        assert status == EvalStatus.PASS
 
     def test_eq_string_mismatch(self):
         """Region 'eu-west-1' == 'us-east-1' should fail."""
         rule = make_rule(operator=Operator.EQ, threshold="us-east-1", threshold_type="string")
-        passed, _ = RuleEvaluator.evaluate(rule, "eu-west-1")
-        assert passed is False
+        status, _ = RuleEvaluator.evaluate(rule, "eu-west-1")
+        assert status == EvalStatus.FAIL
 
     def test_neq_pass(self):
         """'eu-west-1' != 'us-east-1' should pass."""
         rule = make_rule(operator=Operator.NEQ, threshold="us-east-1", threshold_type="string")
-        passed, _ = RuleEvaluator.evaluate(rule, "eu-west-1")
-        assert passed is True
+        status, _ = RuleEvaluator.evaluate(rule, "eu-west-1")
+        assert status == EvalStatus.PASS
 
 
 # ─────────────────────────────────────────────────────
-# 5. RuleEvaluator Tests — Error Handling
+# 5. RuleEvaluator Tests — Error & Skip Handling
 # ─────────────────────────────────────────────────────
-class TestRuleEvaluatorErrors:
+class TestRuleEvaluatorErrorsAndSkips:
 
-    def test_missing_metric(self):
-        """None value should return failure with descriptive message."""
+    def test_missing_metric_returns_skip(self):
+        """Missing metric in evidence must yield SKIP, not FAIL."""
         rule = make_rule()
-        passed, msg = RuleEvaluator.evaluate(rule, None)
-        assert passed is False
-        assert "not found" in msg
+        status, msg = RuleEvaluator.evaluate(rule, None)
+        assert status == EvalStatus.SKIP
+        assert "SKIP" in msg
 
-    def test_type_mismatch(self):
-        """Comparing string 'unknown' with numeric threshold via '<' should not crash."""
+    def test_type_mismatch_returns_error(self):
+        """Comparing non-numeric string with '< 80.0' must yield ERROR."""
         rule = make_rule(operator=Operator.LT, threshold=80.0)
-        passed, msg = RuleEvaluator.evaluate(rule, "unknown")
-        assert passed is False
-        assert "type mismatch" in msg.lower() or "error" in msg.lower()
+        status, msg = RuleEvaluator.evaluate(rule, "invalid_number_here")
+        assert status == EvalStatus.ERROR
+        assert "ERROR" in msg
 
 
 # ─────────────────────────────────────────────────────
@@ -249,16 +251,76 @@ class TestRuleEvaluatorErrors:
 # ─────────────────────────────────────────────────────
 class TestAuditMessages:
 
-    def test_boolean_message_does_not_show_none(self):
-        """IS_TRUE message should say 'Expected True', not 'Expected is_true None'."""
+    def test_boolean_message_format(self):
+        """Boolean message format should be clean."""
         rule = make_rule(operator=Operator.IS_TRUE, threshold=True, threshold_type="boolean")
         _, msg = RuleEvaluator.evaluate(rule, True)
-        assert "None" not in msg
-        assert "Expected True" in msg
+        assert "expected true" in msg.lower()
 
     def test_numeric_message_shows_operator(self):
-        """Numeric message should include the operator symbol."""
+        """Numeric message should include operator symbol and threshold."""
         rule = make_rule(operator=Operator.LT, threshold=80.0)
         _, msg = RuleEvaluator.evaluate(rule, 74.5)
         assert "<" in msg
         assert "80" in msg
+
+
+# ─────────────────────────────────────────────────────
+# 7. ComplianceRunner Tests (Orchestration & Scoring)
+# ─────────────────────────────────────────────────────
+class TestComplianceRunner:
+
+    def test_all_pass_gives_100_percent(self):
+        """When all rules pass, score is 100.0%."""
+        rules = [
+            make_rule(metric_path="cpu", operator=Operator.LT, threshold=80.0, severity=Severity.HIGH),
+            make_rule(metric_path="encrypted", operator=Operator.IS_TRUE, threshold=True, severity=Severity.CRITICAL),
+        ]
+        evidence = {"cpu": 50.0, "encrypted": True}
+        report = ComplianceRunner.run(rules, evidence)
+
+        assert report.total_rules == 2
+        assert report.passed_count == 2
+        assert report.failed_count == 0
+        assert report.score == 100.0
+
+    def test_severity_weighted_scoring_worked_example(self):
+        """
+        1 Critical failure (weight 10) + 9 Low passes (weight 1 each):
+        Total weight = (1 * 10) + (9 * 1) = 19
+        Earned weight = 9 * 1 = 9
+        Score = (9 / 19) * 100 = 47.37%
+        """
+        rules = [
+            make_rule(metric_path="crit_metric", operator=Operator.LT, threshold=50, severity=Severity.CRITICAL)
+        ] + [
+            make_rule(metric_path=f"low_metric_{i}", operator=Operator.LT, threshold=50, severity=Severity.LOW)
+            for i in range(9)
+        ]
+
+        evidence = {"crit_metric": 99} # FAILS (99 > 50)
+        for i in range(9):
+            evidence[f"low_metric_{i}"] = 10 # PASSES (10 < 50)
+
+        report = ComplianceRunner.run(rules, evidence)
+        assert report.passed_count == 9
+        assert report.failed_count == 1
+        assert report.score == 47.37
+
+    def test_skipped_metrics_excluded_from_score(self):
+        """
+        If a metric is missing, it is skipped and does NOT penalize the score.
+        1 Low pass (weight 1), 1 Critical skipped (not scored).
+        Score should be 100.0% (1/1 scored pass).
+        """
+        rules = [
+            make_rule(metric_path="present_metric", operator=Operator.LT, threshold=50, severity=Severity.LOW),
+            make_rule(metric_path="missing_metric", operator=Operator.LT, threshold=50, severity=Severity.CRITICAL),
+        ]
+        evidence = {"present_metric": 20} # only 1 present
+
+        report = ComplianceRunner.run(rules, evidence)
+        assert report.passed_count == 1
+        assert report.skipped_count == 1
+        assert report.failed_count == 0
+        assert report.score == 100.0

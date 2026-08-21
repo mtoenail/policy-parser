@@ -1,0 +1,22 @@
+{
+  "assets": [
+    {
+      "asset_id": "prod-db-primary",
+      "asset_type": "database_server",
+      "environment": "production",
+      "cpu_utilization": 68.2,
+      "memory_usage_percent": 58.0,
+      "backup_frequency_hours": 6,
+      "auto_scaling_enabled": true
+    },
+    {
+      "asset_id": "prod-db-replica",
+      "asset_type": "database_server",
+      "environment": "production",
+      "cpu_utilization": 42.0,
+      "memory_usage_percent": 45.3,
+      "backup_frequency_hours": 12,
+      "auto_scaling_enabled": true
+    }
+  ]
+}

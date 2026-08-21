@@ -1,5 +1,5 @@
 from typing import Any, Tuple
-from app.schemas.rule import Operator, PolicyRule
+from app.schemas.rule import EvalStatus, Operator, PolicyRule
 
 
 def _to_bool(val: Any) -> bool:
@@ -16,49 +16,76 @@ def _to_bool(val: Any) -> bool:
 class RuleEvaluator:
     """
     Deterministically evaluates a PolicyRule against an extracted evidence value.
+    Returns an EvalStatus (PASS/FAIL/SKIP/ERROR) and a plain-English audit reason.
     """
 
     @staticmethod
-    def evaluate(rule: PolicyRule, actual_value: Any) -> Tuple[bool, str]:
+    def evaluate(rule: PolicyRule, actual_value: Any) -> Tuple[EvalStatus, str]:
+        # ── SKIP: metric was absent from evidence entirely ─────────────────
         if actual_value is None:
-            return False, f"Metric '{rule.metric_path}' was not found in evidence."
+            return (
+                EvalStatus.SKIP,
+                f"SKIP: metric '{rule.metric_path}' was not present in evidence. "
+                "No data is not a violation.",
+            )
 
         op = rule.operator
         threshold = rule.threshold
 
         try:
-            # 1. Equality comparisons
+            # ── Equality ───────────────────────────────────────────────────
             if op == Operator.EQ:
-                passed = str(actual_value) == str(threshold) if isinstance(threshold, str) else actual_value == threshold
+                passed = (
+                    str(actual_value) == str(threshold)
+                    if isinstance(threshold, str)
+                    else actual_value == threshold
+                )
             elif op == Operator.NEQ:
-                passed = str(actual_value) != str(threshold) if isinstance(threshold, str) else actual_value != threshold
+                passed = (
+                    str(actual_value) != str(threshold)
+                    if isinstance(threshold, str)
+                    else actual_value != threshold
+                )
 
-            # 2. Numeric comparisons
-            elif op == Operator.LT:
-                passed = float(actual_value) < float(threshold)
-            elif op == Operator.LTE:
-                passed = float(actual_value) <= float(threshold)
-            elif op == Operator.GT:
-                passed = float(actual_value) > float(threshold)
-            elif op == Operator.GTE:
-                passed = float(actual_value) >= float(threshold)
+            # ── Numeric ────────────────────────────────────────────────────
+            elif op in (Operator.LT, Operator.LTE, Operator.GT, Operator.GTE):
+                try:
+                    actual_f = float(actual_value)
+                    threshold_f = float(threshold)
+                except (ValueError, TypeError):
+                    return (
+                        EvalStatus.ERROR,
+                        f"ERROR: cannot compare '{actual_value}' (type {type(actual_value).__name__}) "
+                        f"numerically against threshold {threshold}. "
+                        "Evidence value is not a valid number.",
+                    )
+                if op == Operator.LT:
+                    passed = actual_f < threshold_f
+                elif op == Operator.LTE:
+                    passed = actual_f <= threshold_f
+                elif op == Operator.GT:
+                    passed = actual_f > threshold_f
+                else:
+                    passed = actual_f >= threshold_f
 
-            # 3. Safe Boolean checks (resolves bool("False") == True trap)
+            # ── Boolean ────────────────────────────────────────────────────
             elif op == Operator.IS_TRUE:
                 passed = _to_bool(actual_value) is True
             elif op == Operator.IS_FALSE:
                 passed = _to_bool(actual_value) is False
 
             else:
-                return False, f"Unsupported operator: {op}"
+                return EvalStatus.ERROR, f"ERROR: unsupported operator '{op}'."
 
-            # 4. Clean audit message formatting
-            status = "PASSED" if passed else "FAILED"
-            if op in (Operator.IS_TRUE, Operator.IS_FALSE):
-                expected = "True" if op == Operator.IS_TRUE else "False"
-                return passed, f"[{status}] Expected {expected}, got {actual_value}."
+        except Exception as e:
+            return EvalStatus.ERROR, f"ERROR: unexpected evaluation failure: {e}"
 
-            return passed, f"[{status}] Expected {op.value} {threshold}, got {actual_value}."
+        # ── Audit message ──────────────────────────────────────────────────
+        status = EvalStatus.PASS if passed else EvalStatus.FAIL
+        label = "PASSED" if passed else "FAILED"
 
-        except (ValueError, TypeError) as e:
-            return False, f"Evaluation error (type mismatch): {str(e)}"
+        if op in (Operator.IS_TRUE, Operator.IS_FALSE):
+            expected = "true" if op == Operator.IS_TRUE else "false"
+            return status, f"{label}: expected {expected}, got '{actual_value}'."
+
+        return status, f"{label}: expected {op.value} {threshold}, got {actual_value}."

@@ -1,0 +1,31 @@
+{
+  "assets": [
+    {
+      "asset_id": "prod-db-postgres-01",
+      "asset_type": "database_server",
+      "environment": "production",
+      "cpu_utilization": 92.4,
+      "memory_usage_percent": 64.2,
+      "backup_frequency_hours": 12,
+      "auto_scaling_enabled": true
+    },
+    {
+      "asset_id": "prod-api-cluster-02",
+      "asset_type": "application_server",
+      "environment": "production",
+      "cpu_utilization": 45.1,
+      "memory_usage_percent": 52.8,
+      "backup_frequency_hours": 24,
+      "auto_scaling_enabled": false
+    },
+    {
+      "asset_id": "prod-cache-redis-03",
+      "asset_type": "database_server",
+      "environment": "production",
+      "cpu_utilization": 71.0,
+      "memory_usage_percent": 78.5,
+      "backup_frequency_hours": 48,
+      "auto_scaling_enabled": true
+    }
+  ]
+}
